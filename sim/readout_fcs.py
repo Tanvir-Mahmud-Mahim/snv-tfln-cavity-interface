@@ -118,8 +118,8 @@ def cavity_budget(Q_L, V_rel=0.68, xi_pos=0.5, delta_cd_ghz=903.0,
     if T_taper is None:
         raise ValueError("pass the EME taper transfer T_taper")
     if eta_wg is None:
-        # closed-cavity estimate (only if no FDTD result is available)
-        eta_wg = 1.0 - Q_L / Q_i
+        raise ValueError("pass the FDTD waveguide fraction eta_wg "
+                         "(results/cavity_loaded.json)")
     eta = beta * eta_wg * T_taper * eta_chip * eta_det
     return dict(Q_L=Q_L, kappa_GHz=kappa, F_max=F_max, F_C=F_C, F_D=F_D,
                 zeta=zeta, beta=beta, eta_wg=eta_wg, eta=eta,

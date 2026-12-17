@@ -4,6 +4,8 @@ four-level model of readout_fcs.py).
 Writes results/readout_rev.json.  The loaded-cavity parameters come
 from results/cavity_loaded.json (3D FDTD, fdtd_analysis.py) and the taper
 transfer from results/tolerance_eme/nominal.json (taper_tolerance.py).
+Both files are required: if either is missing the script stops with a
+message saying how to produce it, instead of falling back to an estimate.
 Run:  python readout_revision.py [part ...]   (default: all parts:
 reference ql alpha strain field robust extra)
 """
@@ -56,21 +58,33 @@ def b_ref():
                   0.05, 0.2, xtol=1e-6)
 
 
+def _load_required(rel_path, how):
+    """Read a results file that the readout needs; stop with a clear
+    message if it is missing (no silent fallback to an estimate)."""
+    f = RES / rel_path
+    if not f.exists():
+        raise SystemExit(
+            f"readout_revision.py: missing sim/results/{rel_path}\n"
+            f"  Produce it with: {how}\n"
+            "  or copy the archived results (contents of data/ in "
+            "https://doi.org/10.5281/zenodo.23507013) into sim/results/.")
+    return json.loads(f.read_text())
+
+
 def taper_T():
     """Nominal EME taper transfer (6-um taper, six modes, 30 segments)."""
-    d = json.loads((RES / "tolerance_eme" / "nominal.json").read_text())
+    d = _load_required("tolerance_eme/nominal.json",
+                       "python sim/taper_tolerance.py nominal")
     return d["T_LN"][d["lengths"].index(6.0)]
 
 
 def cavity_params():
-    """Loaded-cavity parameters: from the 3D FDTD of the one-sided device
-    if available (results/cavity_loaded.json), else the analytic model."""
-    f = RES / "cavity_loaded.json"
-    if f.exists():
-        c = json.loads(f.read_text())
-        return dict(Q_L=c["Q_L"], V_rel=c["V_eff_equiv"], eta_wg=c["eta_wg"],
-                    source="FDTD", table=c["table"])
-    return dict(Q_L=500.0, V_rel=0.68, eta_wg=None, source="analytic")
+    """Loaded-cavity parameters from the 3D FDTD of the one-sided device
+    (results/cavity_loaded.json, written by fdtd_analysis.py)."""
+    c = _load_required("cavity_loaded.json",
+                       "bash sim/fdtd_jobs.sh, then python sim/fdtd_analysis.py")
+    return dict(Q_L=c["Q_L"], V_rel=c["V_eff_equiv"], eta_wg=c["eta_wg"],
+                source="FDTD", table=c["table"])
 
 
 def budget(ls, Q_L=None, xi_pos=0.5, eta_chip=0.5, eta_det=0.77, **kw):
@@ -79,15 +93,13 @@ def budget(ls, Q_L=None, xi_pos=0.5, eta_chip=0.5, eta_det=0.77, **kw):
     if Q_L is None:
         Q_L = cp["Q_L"]
         eta_wg = cp["eta_wg"]
-    elif "table" in cp:
+    else:
         # interpolate the FDTD waveguide fraction and equivalent mode
         # volume in log(Q_L) between the simulated N_out points
         t = cp["table"]
         lq = np.log(t["Q_L"])
         eta_wg = float(np.interp(np.log(Q_L), lq, t["eta_wg"]))
         V = float(np.interp(np.log(Q_L), lq, t["V_eff_equiv"]))
-    else:
-        eta_wg = None
     kw.setdefault("T_taper", taper_T())
     return rf.cavity_budget(Q_L, V_rel=V, xi_pos=xi_pos,
                             delta_cd_ghz=ls["delta_g"], eta_wg=eta_wg,
