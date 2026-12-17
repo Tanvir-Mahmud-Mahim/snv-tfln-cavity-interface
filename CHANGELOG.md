@@ -5,8 +5,16 @@ for v1.x are taken from the git history and tags.
 
 ## Unreleased
 
-Documentation only; no code or result changes.
+No result changes.
 
+- `sim/readout_revision.py` no longer falls back silently to an analytic
+  cavity estimate (Q<sub>L</sub> = 500, waveguide fraction 1 - Q<sub>L</sub>/Q<sub>i</sub>)
+  when `results/cavity_loaded.json` is missing. It now stops with a message
+  that names the missing file and the command that produces it (or the
+  archived results); the same applies to `results/tolerance_eme/nominal.json`.
+  `readout_fcs.cavity_budget` now requires the FDTD waveguide fraction
+  `eta_wg`. With the archived results in place, `readout_rev.json` is
+  unchanged (all 1663 values agree with the archive to within 2e-7).
 - The article is published (13 November 2026, open access): Optics
   Express 34(23), 45209–45223 (2026), https://doi.org/10.1364/OE.618386.
   `README.md` (citation and BibTeX), `CITATION.cff` and `DETAILS.md` now
